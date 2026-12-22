@@ -1,137 +1,108 @@
-# 嘉立创自动签到工具  
-*By zhangMonday*
+# 嘉立创自动签到工具（AccessToken 版）
+*基于原项目 [zhangMonday/jlc-auto-sign](https://github.com/zhangMonday/jlc-auto-sign) 修改*
 
 [立创开源平台](https://oshwhub.com/)
 
 [嘉立创金豆中心](https://activity.jlc.com/goods/goodsList?spm=JLC.MEMBER)
 
-请确保你的立创账号已经在开源平台设置了昵称，否则开源平台自动签到将无法运行
+---
 
-每个账号完整跑完签到流程用时至多5分钟，Github Actions单次任务执行时长限制在6小时以内，因此不建议设置自动签到70个账号以上。如果有大量账号自动签到需求，可以手动多克隆几个本仓库来批量运行。
+## 项目简介
+
+由于立创登录页启用了新版滑块风控，自动登录已不可用。本项目改为手动登录获取 **AccessToken**，脚本仅使用 Token 调用金豆接口完成后续签到任务。
+
+实现逻辑参考：[Foticing/LC-AutoSign](https://github.com/Foticing/LC-AutoSign)
+
+- 支持多账号签到（多个 Token 用英文逗号 `,` 分隔）
+- 支持自动签到获取金豆
+- 自动判断第七天签到并领取奖励（8 金豆）
+- 查询并展示当前金豆余额
+- 支持 Server 酱分组推送（`SEND_KEY_LIST`）
+- 保留原仓库多渠道日志推送（Telegram / 企业微信 / 钉钉 / PushPlus / Server酱 / 酷推 / 自定义 API）
+- 支持失败退出码（用于触发 GitHub Actions 失败邮件提醒）
+
+> 说明：本脚本不再进行登录和开源平台（oshwhub）页面签到，只负责 m.jlc.com 金豆签到；登录由用户手动完成。
 
 ---
 
-## 项目简介  
-该项目利用 **Github Actions** 实现立创开源平台以及立创金豆的每天自动化签到
+## 🔧 获取 AccessToken（手动登录）
 
-支持多账号签到
-
-支持自动领取7日礼包和每月礼包
-
-支持自动过滑块验证
-
-支持自动通过登录信息抓包X-JLC-AccessToken和secretkey实现金豆签到
-
-支持金豆奖励领取
+1. 使用手机或浏览器打开 [https://m.jlc.com](https://m.jlc.com) 并手动登录你的账号
+2. 打开开发者工具（电脑浏览器按 `F12` → 切换 `Ctrl+Shift+M` 手机模式）
+3. 在 **Network** 中任意选择一个 `m.jlc.com` 的 API 请求
+4. 在请求头（Request Headers）中找到 `X-JLC-AccessToken`，复制其值
+5. 多个账号用英文逗号 `,` 分隔，例如：`token1,token2`
+6. 获取后**不要手动退出账号**，否则可能导致 Token 失效；Token 过期后重新手动登录抓取即可
 
 ---
 
-## 配置方法  
+## ⚙️ 配置说明
 
-### 1. Fork 项目到自己的仓库  
-- 访问项目页面，点击 `Fork` 按钮将项目复制到自己的仓库。  
+### GitHub Actions 配置
 
-![步骤1](img/1.jpg)
+1. Fork 本仓库
+2. 进入仓库 **Settings → Secrets and variables → Actions → New repository secret**
+3. 添加以下 Secrets：
 
----
+| 变量名 | 是否必需 | 示例值 | 说明 |
+| --- | --- | --- | --- |
+| `TOKEN_LIST` | 必需 | `token1,token2` | 多个 Token 用英文逗号分隔，不要加引号 |
+| `SEND_KEY_LIST` | 可选 | `key1,key2` | Server 酱 SendKey，与 Token 一一对应；数量可以相同或不同 |
+| `ENABLE_FAILURE_EXIT` | 可选 | `true` | 任意账号失败时返回非零退出码，触发 Actions 失败邮件 |
 
-### 2. 配置嘉立创账号和密码  
-1. 进入你 Fork 的仓库，点击 **Settings** → **Secrets** → **New repository secret**。  
-2. 添加以下两个密钥：  
-   - **Name**: `JLC_USERNAME`  
-     **Value**: 你的嘉立创登录账户邮箱/手机号/客编，多账号用英文逗号分割，要和密码一一对应
-   - **Name**: `JLC_PASSWORD`  
-     **Value**: 你的嘉立创登录密码，多账号用英文逗号分割，要和账号一一对应
+> 其他推送渠道（Telegram、企业微信 Webhook、钉钉 Webhook、PushPlus、SERVERCHAN_SCKEY、SERVERCHAN3_SCKEY、COOLPUSH_SKEY、CUSTOM_WEBHOOK）可通过环境变量配置，见 `push_summary()`。
 
-![步骤2](img/2.jpg)
+### 定时执行
 
----
-
-### 3. 配置 Actions 自动化执行  
-1. 在你 Fork 的 GitHub 仓库中点击 **Actions**  
-2. 按照图示方法启用 GitHub Actions
-
-![步骤3](img/3.png)
-
-3. 点击 **Run workflow** 手动触发一次，如果运行结束出现绿色对勾则为成功
-
-![步骤4](img/4.jpg)
+在 `.github/workflows/main.yml` 中修改 cron 时间即可，默认北京时间 7 点（23:00 UTC）和 19 点（11:00 UTC）。
 
 ---
 
-### 4. 定时自动化执行  
-在 `.github/workflows/main.yml` 文件中，根据注释修改自动签到时间。  
-如果不修改，默认自动签到时间为北京时间早上 7 点（23:00 UTC）和晚上 19 点（11:00 UTC）
+## 💻 本地运行
 
-实际运行时间会比设置时间延迟一小时以内，具体取决于当时 GitHub 资源占用情况。
-
-![步骤5](img/5.png)
-
----
-
-### 5. 获取更新
-
-在你fork的仓库中找到sync fork，点击即可更新，如图
-
-![获取更新](img/7.png)
-
-下一次自动签到会自动运行更新后的程序
-
-推荐定期检查更新来优化脚本并获取最新功能
-
----
-
-### 本地部署说明
-
-如果你希望在本地环境运行此脚本，可以按照以下步骤进行配置：
-
-环境要求
-
-· Python 3.7 或更高版本
-
-· Chrome 浏览器
-
-· ChromeDriver（与Chrome版本匹配）
-
-安装步骤
-
-1. 克隆项目到本地
+环境要求：Python 3.7+
 
 ```bash
-git clone https://github.com/zhangMonday/jlc-auto-sign.git
-cd jlc-auto-sign
+pip install -r requirements.txt
 ```
 
-2. 安装Python依赖
+方式一（环境变量）：
 
 ```bash
-pip install selenium requests
+# Linux / macOS
+TOKEN_LIST="token1,token2" SEND_KEY_LIST="key1,key2" python jlc.py
+
+# Windows PowerShell
+$env:TOKEN_LIST="token1,token2"; python jlc.py
 ```
 
-3. 安装ChromeDriver
-   · 访问[ChromeDriver](https://developer.chrome.com/docs/chromedriver/downloads)下载页面
-   · 下载与你的Chrome版本匹配的ChromeDriver
-   
-   · 将ChromeDriver添加到系统PATH中：
-   
-     · Windows: 解压到 C:\Windows\system32\
-   
-     · Linux/macOS: 解压到 /usr/local/bin/
-
-5. 运行脚本
+方式二（命令行参数）：
 
 ```bash
-python jlc.py 账号1,账号2,账号3... 密码1,密码2,密码3...
+python jlc.py "token1,token2" true
 ```
+
+- 第 1 个参数为 Token 列表（也可通过环境变量 `TOKEN_LIST` 提供）
+- 第 2 个参数为失败退出标志，可选：`true` 开启 / 不传或任意其他值关闭
 
 ---
 
-### 成功运行结果（节选）
-![成功运行结果](img/6.png)
+## 📋 执行流程
 
-## 致谢  
-本项目参考和复用了 [https://github.com/wmathor/Check_In](https://github.com/wmathor/Check_In) 的部分代码，感谢！
+1. 调用 `selectPersonalAssetsInfo` 获取 `customerCode` 与当前金豆数量（`integralVoucher`）
+2. 调用 `signIn?source=3` 执行签到
+3. 若签到成功返回 `gainNum`，记录本次获得金豆；若 `gainNum` 为空/0，则调用 `receiveVoucher` 领取第七天奖励
+4. 汇总签到结果并推送通知
 
-本项目参考了 [https://github.com/sudojia/AutoTaskScript](https://github.com/sudojia/AutoTaskScript/) 的嘉立创脚本，感谢！
+---
 
-欢迎提交issue和PR，如果本项目对你有帮助，请给我点个star~
+## 📄 License
+
+本项目遵循 MIT License，欢迎自由使用和修改。
+
+## 致谢
+
+- [zhangMonday/jlc-auto-sign](https://github.com/zhangMonday/jlc-auto-sign)
+- [Foticing/LC-AutoSign](https://github.com/Foticing/LC-AutoSign)
+- [wmathor/Check_In](https://github.com/wmathor/Check_In)
+- [sudojia/AutoTaskScript](https://github.com/sudojia/AutoTaskScript/)

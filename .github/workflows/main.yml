@@ -19,7 +19,7 @@ jobs:
       - name: 'Set up Python'
         uses: actions/setup-python@v5
         with:
-          python-version: 3.7
+          python-version: '3.10'
 
       - name: 'Set Timezone to UTC+8'
         run: |
@@ -31,9 +31,10 @@ jobs:
           pip install --upgrade pip
           pip install -r ./requirements.txt
 
-      - name: Prepare chromedriver
-        uses: nanasess/setup-chromedriver@v2
-
       - name: 'Working'
+        env:
+          TOKEN_LIST: ${{ secrets.TOKEN_LIST }}
+          SEND_KEY_LIST: ${{ secrets.SEND_KEY_LIST }}
+          ENABLE_FAILURE_EXIT: ${{ secrets.ENABLE_FAILURE_EXIT }}
         run: |
-          python ./jlc.py ${{ secrets.JLC_USERNAME }} ${{ secrets.JLC_PASSWORD }}
+          python ./jlc.py
